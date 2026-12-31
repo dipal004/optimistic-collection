@@ -1,0 +1,3282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optimistic Collection — Self-Guided Room Archive</title>
+  <style>
+    /* ==================== MUSEUM DESIGN TOKENS ==================== */
+    :root {
+      --bg-parchment: #FAF8F5;
+      --bg-card: #FFFFFF;
+      --bg-soft: #F3EFE9;
+      --border-hairline: #E6DFD5;
+      --ink-primary: #1E1C1A;
+      --ink-secondary: #5C554C;
+      --ink-muted: #787066;
+      --gold: #8C7A5B;
+      --gold-dark: #6E5F45;
+      --gold-tint: #F8F4ED;
+      --danger: #9C3838;
+      --danger-bg: #FDF2F2;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 2px 10px rgba(30, 28, 26, 0.045);
+      --shadow-md: 0 14px 36px rgba(30, 28, 26, 0.14);
+    }
+
+    /* ==================== BASE & RESET ==================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-parchment);
+      color: var(--ink-primary);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: Georgia, "Times New Roman", Times, serif;
+      margin: 0;
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* ==================== HEADER ==================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(250, 248, 245, 0.95);
+      border-bottom: 1px solid var(--border-hairline);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-size: 1.5rem;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-subtitle {
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+      margin-top: 3px;
+    }
+
+    .btn-curator-toggle {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .btn-curator-toggle:hover {
+      border-color: var(--gold);
+      color: var(--gold-dark);
+    }
+
+    .btn-curator-toggle.active {
+      background: var(--ink-primary);
+      color: var(--bg-parchment);
+      border-color: var(--ink-primary);
+    }
+
+    /* ==================== PAGE WRAPPER ==================== */
+    .page-wrapper {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 20px 18px 60px;
+    }
+
+    /* ==================== CURATOR TOOLBAR ==================== */
+    .curator-toolbar {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--gold);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    body.curator-active .curator-toolbar {
+      display: block;
+    }
+
+    .curator-toolbar-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .curator-toolbar-info h2 {
+      font-size: 1.08rem;
+    }
+
+    .curator-toolbar-info p {
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .curator-toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* ==================== BUTTONS ==================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.18s, background 0.18s, border-color 0.18s;
+    }
+
+    .btn:active {
+      opacity: 0.85;
+    }
+
+    .btn-primary {
+      background: var(--ink-primary);
+      color: var(--bg-parchment);
+    }
+
+    .btn-gold {
+      background: var(--gold);
+      color: #FFFFFF;
+    }
+
+    .btn-gold:hover {
+      background: var(--gold-dark);
+    }
+
+    .btn-secondary {
+      background: var(--bg-soft);
+      color: var(--ink-primary);
+      border-color: var(--border-hairline);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--gold);
+    }
+
+    .btn-danger-outline {
+      background: transparent;
+      color: var(--danger);
+      border-color: rgba(156, 56, 56, 0.35);
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--danger-bg);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      color: #FFFFFF;
+      border-color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 0.76rem;
+    }
+
+    /* ==================== CONTROLS BAR ==================== */
+    .controls-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--gold);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 13px 14px 13px 40px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-size: 0.92rem;
+      box-shadow: var(--shadow-sm);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--gold);
+    }
+
+    .zone-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .zone-pill {
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--ink-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+
+    .zone-pill:hover {
+      border-color: var(--gold);
+      color: var(--ink-primary);
+    }
+
+    .zone-pill.active {
+      background: var(--ink-primary);
+      color: var(--bg-parchment);
+      border-color: var(--ink-primary);
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .result-count {
+      font-size: 0.74rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    /* ==================== GALLERY GRID ==================== */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+
+    @media (min-width: 768px) {
+      .gallery-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* ==================== EXHIBIT CARD ==================== */
+    .exhibit-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-soft);
+    }
+
+    .badge-exhibit {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gold-dark);
+      background: var(--bg-card);
+      border: 1px solid rgba(140, 122, 91, 0.38);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .badge-zone {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      color: var(--ink-secondary);
+    }
+
+    /* Image Frame & Museum Fallback */
+    .card-media {
+      background: #F4EFE7;
+      padding: 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 230px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-media img {
+      width: 100%;
+      height: 250px;
+      object-fit: cover;
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+      display: block;
+      transition: transform 0.28s ease;
+    }
+
+    .card-media img.rot-90 {
+      transform: rotate(90deg);
+      object-fit: contain;
+      height: 220px;
+    }
+
+    .card-media img.rot-180 {
+      transform: rotate(180deg);
+    }
+
+    .card-media img.rot-270 {
+      transform: rotate(270deg);
+      object-fit: contain;
+      height: 220px;
+    }
+
+    .museum-fallback {
+      width: 100%;
+      background: var(--bg-parchment);
+      border: 2px solid var(--ink-primary);
+      outline: 2px solid var(--gold);
+      outline-offset: -6px;
+      border-radius: 6px;
+      padding: 26px 18px;
+      text-align: center;
+      color: var(--ink-primary);
+    }
+
+    .museum-fallback-svg {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 8px;
+      color: var(--gold);
+      display: block;
+    }
+
+    .museum-fallback-kicker {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-dark);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .museum-fallback-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .museum-fallback-hint {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      color: var(--gold-dark);
+      background: var(--gold-tint);
+      border: 1px solid var(--border-hairline);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .museum-fallback-sub {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      margin-top: 6px;
+    }
+
+    /* Card Curator Controls (Visible only in Curator Mode) */
+    .card-curator-tools {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      background: var(--gold-tint);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    body.curator-active .card-curator-tools {
+      display: flex;
+    }
+
+    .file-btn-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-primary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .file-btn-label input {
+      display: none;
+    }
+
+    /* Card Body */
+    .card-body {
+      padding: 18px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .exhibit-title {
+      font-size: 1.25rem;
+      line-height: 1.25;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: var(--bg-parchment);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+    }
+
+    .meta-full {
+      grid-column: 1 / -1;
+    }
+
+    @media (max-width: 420px) {
+      .meta-grid {
+        grid-template-columns: 1fr;
+      }
+      .meta-full {
+        grid-column: auto;
+      }
+    }
+
+    .meta-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--gold-dark);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      font-size: 0.84rem;
+      color: var(--ink-primary);
+      line-height: 1.38;
+    }
+
+    .story-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .story-heading {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-dark);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .story-heading::before {
+      content: "";
+      display: inline-block;
+      width: 14px;
+      height: 1.5px;
+      background: var(--gold);
+    }
+
+    .story-text {
+      font-size: 0.92rem;
+      color: var(--ink-secondary);
+      line-height: 1.62;
+    }
+
+    /* ==================== EMPTY STATE & FOOTER ==================== */
+    .empty-state {
+      display: none;
+      text-align: center;
+      padding: 36px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      margin-top: 12px;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border-hairline);
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.82rem;
+    }
+
+    /* ==================== MODALS ==================== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(30, 28, 26, 0.62);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 520px;
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-md);
+      padding: 20px;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      margin-bottom: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 520px) {
+      .form-grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .field-input, .field-select, .field-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-parchment);
+      color: var(--ink-primary);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .field-input:focus, .field-select:focus, .field-textarea:focus {
+      border-color: var(--gold);
+      background: var(--bg-card);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    /* QR Sign Preview Card */
+    .qr-preview-card {
+      background: #FFFFFF;
+      border: 2px solid var(--gold);
+      border-radius: var(--radius-md);
+      padding: 22px 18px;
+      text-align: center;
+      margin: 14px 0;
+    }
+
+    .qr-canvas-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      margin: 14px 0;
+    }
+
+    .qr-canvas-box canvas {
+      display: block;
+      width: 180px;
+      height: 180px;
+      image-rendering: pixelated;
+    }
+
+    .qr-url-caption {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      word-break: break-all;
+      margin-top: 8px;
+    }
+
+    /* ==================== TOAST NOTIFICATION ==================== */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink-primary);
+      color: var(--bg-parchment);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 70;
+      box-shadow: var(--shadow-md);
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==================== PRINT STYLES (QR SIGN ONLY) ==================== */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #printableQrCard, #printableQrCard * {
+        visibility: visible !important;
+      }
+      #printableQrCard {
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 4.5in !important;
+        max-width: 90vw !important;
+        box-shadow: none !important;
+        border: 2px solid #8C7A5B !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <h1 class="brand-title">Optimistic Collection</h1>
+        <p class="brand-subtitle">Self-Guided Room Archive &mdash; Fine Art &amp; Collectibles</p>
+      </div>
+      <button id="curatorToggleBtn" class="btn-curator-toggle" type="button">
+        Curator Mode
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== PAGE WRAPPER ==================== -->
+  <div class="page-wrapper">
+
+    <!-- CURATOR TOOLBAR (Visible only in Curator Mode) -->
+    <section class="curator-toolbar" aria-label="Curator Toolbar">
+      <div class="curator-toolbar-top">
+        <div class="curator-toolbar-info">
+          <h2>Curator Workspace</h2>
+          <p>Add, edit, or delete exhibits, attach or rotate photos on any card, export JSON, or print your room QR sign.</p>
+        </div>
+        <div class="curator-toolbar-actions">
+          <button id="openAddModalBtn" type="button" class="btn btn-primary btn-sm">+ Add Exhibit</button>
+          <button id="exportJsonBtn" type="button" class="btn btn-secondary btn-sm">Export JSON</button>
+          <button id="openQrModalBtn" type="button" class="btn btn-gold btn-sm">Printable QR Sign</button>
+          <button id="resetDefaultsBtn" type="button" class="btn btn-danger-outline btn-sm">Reset Defaults</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTROLS BAR -->
+    <section class="controls-bar" aria-label="Search and Filter Controls">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="searchInput"
+          class="search-input"
+          type="text"
+          placeholder="Search by exhibit # (e.g. 04), title, artist, or medium..."
+        />
+      </div>
+
+      <div id="zonePills" class="zone-pills" role="group" aria-label="Filter by Room Zone">
+        <button type="button" class="zone-pill active" data-zone="All">All</button>
+        <button type="button" class="zone-pill" data-zone="Gallery Wall">Gallery Wall</button>
+        <button type="button" class="zone-pill" data-zone="Bookshelf">Bookshelf</button>
+        <button type="button" class="zone-pill" data-zone="Display Shelf">Display Shelf</button>
+      </div>
+    </section>
+
+    <!-- EXHIBIT COUNTER -->
+    <div class="status-row">
+      <span id="resultCount" class="result-count">SHOWING 28 EXHIBITS</span>
+    </div>
+
+    <!-- ==================== PRE-RENDERED GALLERY (ALL 28 EXHIBITS) ==================== -->
+    <main id="gallery" class="gallery-grid" aria-label="Collection Exhibits">
+
+      <!-- EXHIBIT #01 -->
+      <article class="exhibit-card" data-id="01">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #01</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-01.jpg" alt="Cavalier's Arrival at the Arcade" class="rot-90" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #01 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Cavalier's Arrival at the Arcade</div>
+            <div class="museum-fallback-hint">images/art-01.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="01" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="01">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="01">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="01">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Cavalier's Arrival at the Arcade</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">European Jacquard Tapestry Workshop</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Early-to-Mid 20th Century (c. 1920s&ndash;1960s)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Vintage Jacquard-woven textile tapestry with original fringe</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A sweeping European plaza comes alive beneath classical stone arcades as a crimson-clad cavalier rides in on a white horse to greet townspeople in period gowns. Woven thread by thread on a punch-card Jacquard loom&mdash;the mechanical ancestor of modern computing&mdash;this panoramic textile preserves its original multicolored fringe under glass.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #02 -->
+      <article class="exhibit-card" data-id="02">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #02</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-02.jpg" alt="Etched Toledo-Style Sword &amp; World Coin Display" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #02 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Etched Toledo-Style Sword &amp; World Coin Display</div>
+            <div class="museum-fallback-hint">images/art-02.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="02" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="02">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="02">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="02">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Etched Toledo-Style Sword &amp; World Coin Display</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Spanish Workshop (Toledo Style) &amp; Collector's Curated Mount</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Mid-20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Acid-etched steel blade, brass hilt, circulated world coins on red felt</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A decorative Spanish-style broadsword featuring intricate acid-etched floral scrollwork and a central trophy-of-arms cartouche sits framed against crimson felt. Surrounding the blade is a hand-arranged constellation of mid-20th-century international coins&mdash;including British, Irish, and Canadian issues&mdash;turning a souvenir blade into a personal cabinet of curiosities.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #03 -->
+      <article class="exhibit-card" data-id="03">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #03</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-03.jpg" alt="Winter Barn by the Winding Stream" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #03 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Winter Barn by the Winding Stream</div>
+            <div class="museum-fallback-hint">images/art-03.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="03" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="03">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="03">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="03">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Winter Barn by the Winding Stream</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Signed "George E. ..." (20th-Century Artist)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Mid-to-Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Original watercolor on paper</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A quiet snow-covered hillside slopes down to a dark, winding creek bordered by wooden fence posts and sparse evergreens. Painted in restrained washes of slate blue, warm umber, and unpainted paper snow, the composition captures the crisp stillness of a rural winter afternoon.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #04 -->
+      <article class="exhibit-card" data-id="04">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #04</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-04.jpg" alt="Tramonto a S. Pietro (Sunset at St. Peter's)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #04 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Tramonto a S. Pietro (Sunset at St. Peter's)</div>
+            <div class="museum-fallback-hint">images/art-04.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="04" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="04">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="04">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="04">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Tramonto a S. Pietro (Sunset at St. Peter's)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Aldo Riso (Italian, 1928&ndash;2008)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Mid-to-Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Original watercolor on paper</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Looking across the arched Ponte Sant'Angelo over the Tiber River, Michelangelo's iconic dome of St. Peter's Basilica rises in silhouette against a glowing Roman sunset. Signed in the lower left with Aldo Riso's trademark boxed "RI/SO/AL/DO" monogram and titled "Tramonto a S. Pietro," the piece showcases the luminous washes that made Riso one of postwar Italy's beloved cityscape watercolorists.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #05 -->
+      <article class="exhibit-card" data-id="05">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #05</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-05.jpg" alt="Snow Storm (Artist Proof)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #05 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Snow Storm (Artist Proof)</div>
+            <div class="museum-fallback-hint">images/art-05.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="05" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="05">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="05">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="05">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Snow Storm (Artist Proof)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Tully Filmus (Russian-American, 1903&ndash;1998)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1973</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-signed Artist Proof lithograph on paper</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A lone driver hunched inside a horse-drawn carriage pushes through a blinding blizzard, rendered in urgent, sweeping strokes of lithographic crayon. Marked "Artist proof" on the left and personally inscribed "To Doris with my best &mdash; Tully 1973" on the right, this rare proof reflects Filmus's lifelong devotion to expressive, humane realism.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #06 -->
+      <article class="exhibit-card" data-id="06">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #06</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-06.jpg" alt="Seated Buddha Decorative Wall Plate" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #06 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Seated Buddha Decorative Wall Plate</div>
+            <div class="museum-fallback-hint">images/art-06.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="06" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="06">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="06">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="06">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Seated Buddha Decorative Wall Plate</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Indian Artisan Workshop (Moradabad Style)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-engraved brass with matte black enamel</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Framed by a delicate ring of engraved blossoms and lotus stems, the Buddha sits atop a double-tiered lotus pedestal with one hand raised in a gesture of teaching and peace. Crafted in the traditional Moradabad metalwork style of northern India, the bright incised brass lines stand out sharply against the blackened background.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #07 -->
+      <article class="exhibit-card" data-id="07">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #07</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-07.jpg" alt="Fox Hunting, 2nd (La Chasse au Renard)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #07 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Fox Hunting, 2nd (La Chasse au Renard)</div>
+            <div class="museum-fallback-hint">images/art-07.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="07" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="07">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="07">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="07">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Fox Hunting, 2nd (La Chasse au Renard)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">After Samuel Howitt; engraved by T. Vivares &amp; H. Merke</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1808 (Published Jan. 20, 1808 by Edward Orme, London)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-colored aquatint engraving</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Riders in scarlet and blue coats clear a fallen tree at full gallop as hounds race across the English countryside in Plate No. 4 of Edward Orme's celebrated bilingual sporting series. Designed by noted wildlife artist Samuel Howitt, the print captures the drama and social pageantry of Regency-era British country life.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #08 -->
+      <article class="exhibit-card" data-id="08">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #08</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-08.jpg" alt="&quot;What Can It Be?&quot;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #08 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">"What Can It Be?"</div>
+            <div class="museum-fallback-hint">images/art-08.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="08" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="08">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="08">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="08">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">"What Can It Be?"</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Donaldson Brothers (for Grand Union Tea Co.)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1898</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Victorian chromolithograph print</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A young girl in a flower-trimmed straw hat and her alert terrier lean over a rustic wooden footbridge, peering down at a mysterious catch dangling from her fishing line. Copyrighted in 1898 by the Grand Union Tea Company and printed by Donaldson Brothers, charming lithographs like this were given away as loyalty premiums to American households.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #09 -->
+      <article class="exhibit-card" data-id="09">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #09</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-09.jpg" alt="Nanban By&#333;bu (Arrival of the Southern Barbarians)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #09 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Nanban By&#333;bu (Arrival of the Southern Barbarians)</div>
+            <div class="museum-fallback-hint">images/art-09.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="09" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="09">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="09">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="09">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Nanban By&#333;bu (Arrival of the Southern Barbarians)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">After Kano Naizen (Momoyama Period, c. 1600)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Late 20th-Century Framed Print Reproduction</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Framed color print after a 6-panel gold-leaf folding screen</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Golden clouds drift over a bustling Japanese harbor town as Portuguese merchants in billowing trousers and Jesuit missionaries disembark in a ceremonial procession. Modeled after the celebrated early-17th-century Nanban folding screens&mdash;literally depicting the "Southern Barbarians"&mdash;this panoramic scene records Japan's dramatic first era of European trade and cultural exchange.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #10 -->
+      <article class="exhibit-card" data-id="10">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #10</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-10.jpg" alt="Historic Watermill" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #10 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Historic Watermill</div>
+            <div class="museum-fallback-hint">images/art-10.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="10" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="10">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="10">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="10">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Historic Watermill</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">F. R. Rantz</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1970</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Pen-and-ink stipple drawing with watercolor wash</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A horse-drawn wagon pulls up to a wooden gristmill where a giant waterwheel turns beside a rocky creek shaded by towering trees. Signed "F. R. Rantz '70," the artist builds remarkable depth through thousands of tiny looping ink lines softened with gentle pastoral washes.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #11 -->
+      <article class="exhibit-card" data-id="11">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #11</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-11.jpg" alt="Daybreak" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #11 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Daybreak</div>
+            <div class="museum-fallback-hint">images/art-11.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="11" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="11">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="11">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="11">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Daybreak</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Maxfield Parrish (American, 1870&ndash;1966)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1922 (c. 1923 House of Art, N.Y. Print)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Vintage color lithograph art print</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Framed by classical marble columns and silhouetted foliage, two luminous figures pause beside a tranquil mountain lake glowing with dawn light. Published by The House of Art in New York, "Daybreak" became the best-selling art print of the 1920s, beloved for Parrish's unmistakable dreamlike lighting and deep cobalt skies.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #12 -->
+      <article class="exhibit-card" data-id="12">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #12</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-12.jpg" alt="Map of Wiltshire (Plate XXXVIII)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #12 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Map of Wiltshire (Plate XXXVIII)</div>
+            <div class="museum-fallback-hint">images/art-12.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="12" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="12">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="12">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="12">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Map of Wiltshire (Plate XXXVIII)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Cooper (Engraver) / Richard Phillips (Publisher, London)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1808 (Published Jan. 1, 1808)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-colored antique copperplate map engraving</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">This finely engraved Georgian county map charts the parishes, roads, rivers, and historic "Hundreds" of Wiltshire, England&mdash;including Salisbury Plain&mdash;complete with period population and acreage statistics. Published in London in 1808, its delicate pastel hand-coloring distinguishes each administrative district.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #13 -->
+      <article class="exhibit-card" data-id="13">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #13</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-13.jpg" alt="&quot;Joyous Spring&quot; Woven Silk Picture" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #13 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">"Joyous Spring" Woven Silk Picture</div>
+            <div class="museum-fallback-hint">images/art-13.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="13" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="13">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="13">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="13">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">"Joyous Spring" Woven Silk Picture</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Taylor Silk Manufacturing Co.</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Early 20th Century (c. 1900&ndash;1920s)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Jacquard-woven monochrome silk picture</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A boy in a sailor suit pulls a cart full of laughing children waving flowering branches while a playful dog bounds alongside them. Woven entirely from fine black and cream silk threads in the tradition of English Stevengraphs, the piece achieves engraving-like shading through pure textile craftsmanship.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #14 -->
+      <article class="exhibit-card" data-id="14">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #14</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-14.jpg" alt="Fr&uuml;hling (Printemps / Spring)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #14 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Fr&uuml;hling (Printemps / Spring)</div>
+            <div class="museum-fallback-hint">images/art-14.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="14" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="14">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="14">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="14">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Fr&uuml;hling (Printemps / Spring)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">After Julius Eduard Ma&#345;&aacute;k; engraved by Eduard Willmann</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">c. 1871 (Published by P. Kaeser, Munich)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Antique steel/copperplate landscape engraving</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A solitary traveler tips his hat along a sunlit forest path winding past a shallow stream and towering deciduous trees. Engraved by Eduard Willmann after Bohemian master Julius Ma&#345;&aacute;k and titled in German, French, and English, it exemplifies the poetic precision of 19th-century Central European Romantic printmaking.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #15 -->
+      <article class="exhibit-card" data-id="15">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #15</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-15.jpg" alt="Junger Habicht (Young Goshawk)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #15 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Junger Habicht (Young Goshawk)</div>
+            <div class="museum-fallback-hint">images/art-15.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="15" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="15">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="15">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="15">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Junger Habicht (Young Goshawk)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">A. Siegfried</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1923</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Original pencil-signed etching on paper</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Perched alertly on a gnarled branch against bare winter twigs, a young goshawk surveys the hillside below with fierce, watchful intensity. Hand-titled "Jg. Habicht" and signed and dated 1923 in pencil by A. Siegfried, the etching balances bold dark plumage with delicate cross-hatched atmosphere.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #16 -->
+      <article class="exhibit-card" data-id="16">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #16</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-16.jpg" alt="Queen Nefertari Led by the Goddess Isis" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #16 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Queen Nefertari Led by the Goddess Isis</div>
+            <div class="museum-fallback-hint">images/art-16.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="16" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="16">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="16">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="16">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Queen Nefertari Led by the Goddess Isis</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Egyptian Artisan Workshop</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-painted gouache on pressed papyrus</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Wearing her tall plumed crown and pleated linen gown, Queen Nefertari is guided hand-in-hand by the goddess Isis, crowned with the solar disk and horns. Adapted from the celebrated 19th-Dynasty wall paintings of Nefertari's tomb in the Valley of the Queens, the vibrant mineral-style pigments rest on authentic fibrous papyrus.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #17 -->
+      <article class="exhibit-card" data-id="17">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #17</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-17.jpg" alt="&quot;M'Lady's Chateau&quot;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #17 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">"M'Lady's Chateau"</div>
+            <div class="museum-fallback-hint">images/art-17.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="17" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="17">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="17">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="17">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">"M'Lady's Chateau"</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Yvette C. Morrissette (after Robert Lebron)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1997</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-stitched counted cross-stitch needlework</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A horse-drawn carriage rolls along a flower-lined river road as a fairytale French chateau rises across the water under a soft blue sky. Completed in 1997 by Yvette C. Morrissette, this intricate counted cross-stitch translates painterly scenery into thousands of patient, individual cotton stitches.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #18 -->
+      <article class="exhibit-card" data-id="18">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #18</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-18.jpg" alt="Nyhavn &amp; The Memorial Anchor (Copenhagen)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #18 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Nyhavn &amp; The Memorial Anchor (Copenhagen)</div>
+            <div class="museum-fallback-hint">images/art-18.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="18" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="18">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="18">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="18">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Nyhavn &amp; The Memorial Anchor (Copenhagen)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">H. Larsen</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Post-1951 (Mid-to-Late 20th Century)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Ink and watercolor on paper</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Steep-roofed pastel townhouses line Copenhagen's historic Nyhavn canal behind the monumental Mindeankeret&mdash;the Memorial Anchor installed in 1951 to honor Danish sailors lost in World War II. Loose ink lines and breezy watercolor washes capture the maritime character of Denmark's most recognizable waterfront.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #19 -->
+      <article class="exhibit-card" data-id="19">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #19</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-19.jpg" alt="Nantucket Breeze Harbor (3D Decoupage Plaque)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #19 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Nantucket Breeze Harbor (3D Decoupage Plaque)</div>
+            <div class="museum-fallback-hint">images/art-19.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="19" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="19">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="19">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="19">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Nantucket Breeze Harbor (3D Decoupage Plaque)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Signed "Walter" (after Charles Wysocki)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-cut layered 3D paper decoupage in resin on stained wood</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Horse-drawn delivery wagons roll past bustling clapboard storefronts like "Ships Store" and "Fine Sailmakers" while a tall-masted schooner glides into a busy New England harbor. Built by hand-cutting and stacking multiple print layers under a glossy resin coat, this Americana folk-art plaque brings Charles Wysocki's nostalgic harbor scene into vivid three-dimensional relief.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #20 -->
+      <article class="exhibit-card" data-id="20">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #20</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-20.jpg" alt="The Meet" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #20 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">The Meet</div>
+            <div class="museum-fallback-hint">images/art-20.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="20" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="20">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="20">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="20">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">The Meet</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">After William Shayer; engraved by Charles R. Stock</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1883 (Published Feb. 2, 1883 by G. P. McQueen, London)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-colored antique sporting aquatint engraving</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Top-hatted riders on spirited horses gather beside a rustic wooden windmill as foxhounds sniff the morning grass before the start of the hunt. Engraved by Charles R. Stock after Victorian painter William Shayer, this classic 1883 London print preserves the crisp charm of traditional English sporting art.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #21 -->
+      <article class="exhibit-card" data-id="21">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #21</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-21.jpg" alt="Pont Alexandre III &amp; Eiffel Tower, Paris" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #21 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Pont Alexandre III &amp; Eiffel Tower, Paris</div>
+            <div class="museum-fallback-hint">images/art-21.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="21" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="21">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="21">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="21">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Pont Alexandre III &amp; Eiffel Tower, Paris</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Signed (Dated '74)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1974</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Ink and watercolor wash on paper</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Barges drift along the Seine beneath the ornate gilded columns and lamp posts of Pont Alexandre III, with the Eiffel Tower rising through pastel clouds beyond. Expressive black ink contours paired with glowing washes of peach, gold, and teal capture the romantic energy of 1970s Paris.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #22 -->
+      <article class="exhibit-card" data-id="22">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #22</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-22.jpg" alt="Venetian Canal with Gondolas" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #22 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Venetian Canal with Gondolas</div>
+            <div class="museum-fallback-hint">images/art-22.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="22" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="22">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="22">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="22">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Venetian Canal with Gondolas</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Signed "Marie Charest"</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Mid-to-Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Palette-knife impasto oil painting on canvas</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Sun-washed Venetian palazzos in blush pink, terracotta, and cream reflect in shimmering ripples alongside moored wooden gondolas. Applied with bold, sculptural strokes of a palette knife, the thick oil impasto catches ambient room light just like sunlight dancing on canal water.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #23 -->
+      <article class="exhibit-card" data-id="23">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #23</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-23.jpg" alt="Moulin Rouge, Paris" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #23 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Moulin Rouge, Paris</div>
+            <div class="museum-fallback-hint">images/art-23.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="23" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="23">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="23">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="23">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Moulin Rouge, Paris</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Signed "Burnett"</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Mid-20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Palette-knife impasto oil painting on canvas</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Stylish Parisians stroll past caf&eacute; awnings beneath the iconic red windmill sails of Montmartre's Moulin Rouge. Painted with textured palette-knife strokes in soft blues, ochres, and rose, it belongs to the beloved mid-century "Burnett" school of romantic Parisian streetscapes.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #24 -->
+      <article class="exhibit-card" data-id="24">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #24</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-24.jpg" alt="Map of Berkshire" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #24 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Map of Berkshire</div>
+            <div class="museum-fallback-hint">images/art-24.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="24" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="24">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="24">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="24">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Map of Berkshire</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Thomas Moule (English, 1784&ndash;1851)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">c. 1836&ndash;1848</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-colored antique steel-engraved decorative map</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Surrounded by medieval knights, allegorical river figures, and four oval vignettes&mdash;including Windsor Castle and Abingdon Town Hall&mdash;this ornate Victorian map celebrates the Royal County of Berkshire. Created by Thomas Moule for "The English Counties Delineated," it is prized as one of the most decorative county maps ever engraved.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #25 -->
+      <article class="exhibit-card" data-id="25">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #25</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-25.jpg" alt="Julianne's Cottage" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #25 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Julianne's Cottage</div>
+            <div class="museum-fallback-hint">images/art-25.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="25" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="25">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="25">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="25">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Julianne's Cottage</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Thomas Kinkade (American, 1958&ndash;2012)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">1992</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Framed studio canvas print with brass nameplate</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Warm golden light spills from the windows of a thatched stone cottage nestled inside a lush, blooming garden at dusk. Created by Thomas Kinkade&mdash;famously known as the "Painter of Light"&mdash;the tranquil scene invites viewers down a glowing garden path toward home.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #26 -->
+      <article class="exhibit-card" data-id="26">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #26</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-26.jpg" alt="View of the Croton Dam" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #26 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">View of the Croton Dam</div>
+            <div class="museum-fallback-hint">images/art-26.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="26" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="26">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="26">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="26">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">View of the Croton Dam</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Drawn by William Wade; engraved by Frank Leslie</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">c. 1850s</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Antique hand-colored wood engraving with original newsprint text</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Water cascades over the sweeping masonry wall of New York's original Croton Dam while a horse-drawn carriage crosses the timber bridge below. Framed alongside its original mid-19th-century newspaper column, the print documents the groundbreaking aqueduct system that first brought clean running water to New York City.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #27 -->
+      <article class="exhibit-card" data-id="27">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #27</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-27.jpg" alt="Torre de Bel&eacute;m, Lisboa &mdash; Portugal" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #27 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Torre de Bel&eacute;m, Lisboa &mdash; Portugal</div>
+            <div class="museum-fallback-hint">images/art-27.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="27" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="27">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="27">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="27">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Torre de Bel&eacute;m, Lisboa &mdash; Portugal</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Portuguese Artisan Ceramic Workshop</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Late 20th Century</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Hand-painted glazed ceramic azulejo tile in cork frame</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">Rising from the waters of the Tagus River beside a sailing caravel, Lisbon's 16th-century Bel&eacute;m Tower stands as a monument to Portugal's Age of Discovery. Combining two quintessential Portuguese crafts&mdash;hand-painted glazed ceramic tilework and natural cork framing&mdash;it serves as a vibrant souvenir of maritime history.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- EXHIBIT #28 -->
+      <article class="exhibit-card" data-id="28">
+        <div class="card-top-bar">
+          <span class="badge-exhibit">EXHIBIT #28</span>
+          <span class="badge-zone">Gallery Wall</span>
+        </div>
+        <div class="card-media">
+          <img src="images/art-28.jpg" alt="Italianate Landscape (In the Manner of L'Orizzonte)" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="museum-fallback" style="display:none;">
+            <svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5L5 20"></path></svg>
+            <div class="museum-fallback-kicker">EXHIBIT #28 &middot; GALLERY WALL</div>
+            <div class="museum-fallback-title">Italianate Landscape (In the Manner of L'Orizzonte)</div>
+            <div class="museum-fallback-hint">images/art-28.jpg</div>
+            <div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>
+          </div>
+        </div>
+        <div class="card-curator-tools">
+          <label class="file-btn-label">Attach Photo<input type="file" accept="image/*" data-attach-id="28" /></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-rotate-id="28">Rotate 90&deg;</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-id="28">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-id="28">Delete</button>
+        </div>
+        <div class="card-body">
+          <h2 class="exhibit-title">Italianate Landscape (In the Manner of L'Orizzonte)</h2>
+          <div class="meta-grid">
+            <div class="meta-full">
+              <div class="meta-label">Artist</div>
+              <div class="meta-value">Signed "S w H" (In the Manner of Jan Frans van Bloemen, 1662&ndash;1749)</div>
+            </div>
+            <div>
+              <div class="meta-label">Year</div>
+              <div class="meta-value">Vintage (19th&ndash;20th Century)</div>
+            </div>
+            <div>
+              <div class="meta-label">Medium</div>
+              <div class="meta-value">Original oil painting in oval gilt frame</div>
+            </div>
+          </div>
+          <div class="story-block">
+            <div class="story-heading">The Story</div>
+            <p class="story-text">A solitary figure stands beside a glowing turquoise pool beneath a towering gnarled tree, with ruined classical stone walls rising in the warm distance. Painted in homage to Flemish-Roman master Jan Frans van Bloemen&mdash;nicknamed "L'Orizzonte" for his luminous horizons&mdash;this intimate oval oil brings Old Master pastoral romance to a cabinet-sized scale.</p>
+          </div>
+        </div>
+      </article>
+
+    </main>
+
+    <!-- EMPTY SEARCH STATE -->
+    <div id="emptyState" class="empty-state">
+      <h3 style="font-size: 1.1rem; margin-bottom: 6px;">No matching exhibits</h3>
+      <p style="font-size: 0.85rem; color: var(--ink-secondary); margin-bottom: 14px;">
+        Try clearing your search or switching back to All zones.
+      </p>
+      <button id="clearFiltersBtn" type="button" class="btn btn-secondary btn-sm">Show All Exhibits</button>
+    </div>
+
+  </div>
+
+  <!-- ==================== ADD / EDIT EXHIBIT MODAL ==================== -->
+  <div id="exhibitModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exhibitModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="exhibitModalTitle" style="font-size: 1.2rem;">Add New Exhibit</h2>
+        <button id="closeExhibitModalBtn" type="button" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+
+      <form id="exhibitForm" class="form-grid">
+        <input id="editingIndex" type="hidden" value="-1" />
+
+        <div class="form-grid form-grid-2">
+          <div>
+            <label class="field-label" for="formNumber">Exhibit #</label>
+            <input id="formNumber" class="field-input" type="text" placeholder="29" required />
+          </div>
+          <div>
+            <label class="field-label" for="formZone">Zone</label>
+            <select id="formZone" class="field-select">
+              <option value="Gallery Wall">Gallery Wall</option>
+              <option value="Bookshelf">Bookshelf</option>
+              <option value="Display Shelf">Display Shelf</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="formTitle">Title</label>
+          <input id="formTitle" class="field-input" type="text" placeholder="e.g., Harbor at Dusk" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="formArtist">Artist</label>
+          <input id="formArtist" class="field-input" type="text" placeholder="e.g., French Printmaker" required />
+        </div>
+
+        <div class="form-grid form-grid-2">
+          <div>
+            <label class="field-label" for="formYear">Year</label>
+            <input id="formYear" class="field-input" type="text" placeholder="e.g., Late 19th Century" required />
+          </div>
+          <div>
+            <label class="field-label" for="formMedium">Medium</label>
+            <input id="formMedium" class="field-input" type="text" placeholder="e.g., Etching on laid paper" required />
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="formImagePath">Image Path</label>
+          <input id="formImagePath" class="field-input" type="text" placeholder="images/art-29.jpg" />
+        </div>
+
+        <div>
+          <label class="field-label" for="formStory">The Story</label>
+          <textarea id="formStory" class="field-textarea" rows="3" placeholder="2–3 punchy sentences about the piece..." required></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button id="cancelExhibitBtn" type="button" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Exhibit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PRINTABLE QR SIGN MODAL (100% OFFLINE CANVAS) ==================== -->
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-dialog" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="qrModalTitle" style="font-size: 1.2rem;">Printable Room QR Sign</h2>
+        <button id="closeQrModalBtn" type="button" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+
+      <div>
+        <label class="field-label" for="qrUrlInput">Your Permanent URL (e.g., GitHub Pages)</label>
+        <input
+          id="qrUrlInput"
+          class="field-input"
+          type="url"
+          value="https://yourusername.github.io/optimistic-collection"
+          placeholder="https://yourusername.github.io/optimistic-collection"
+        />
+      </div>
+
+      <div id="printableQrCard" class="qr-preview-card">
+        <p style="font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-dark); font-weight: 700;">
+          Self-Guided Room Archive
+        </p>
+        <h3 style="font-size: 1.5rem; margin-top: 4px;">Optimistic Collection</h3>
+        <div class="qr-canvas-box">
+          <canvas id="qrCanvas" width="180" height="180" aria-label="QR Code for Optimistic Collection"></canvas>
+        </div>
+        <p style="font-size: 0.88rem; font-weight: 600; color: var(--ink-primary);">Scan to explore Optimistic Collection</p>
+        <p style="font-size: 0.76rem; color: var(--ink-secondary); margin-top: 4px;">
+          Point your phone camera at the code to read the story behind each artwork.
+        </p>
+        <p id="qrUrlCaption" class="qr-url-caption">https://yourusername.github.io/optimistic-collection</p>
+      </div>
+
+      <div class="modal-footer">
+        <button id="printQrBtn" type="button" class="btn btn-gold">Print Sign</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="site-footer">
+    Optimistic Collection &middot; Self-Guided Room Archive
+  </footer>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="toast" role="status" aria-live="polite">Saved</div>
+
+  <!-- ==================== 100% VANILLA JAVASCRIPT (ZERO EXTERNAL APIS) ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'optimistic_collection_v12';
+
+      var DEFAULT_EXHIBITS = [
+        {
+          id: '01',
+          zone: 'Gallery Wall',
+          title: "Cavalier's Arrival at the Arcade",
+          artist: 'European Jacquard Tapestry Workshop',
+          year: 'Early-to-Mid 20th Century (c. 1920s–1960s)',
+          medium: 'Vintage Jacquard-woven textile tapestry with original fringe',
+          image: 'images/art-01.jpg',
+          rotation: 90,
+          story: 'A sweeping European plaza comes alive beneath classical stone arcades as a crimson-clad cavalier rides in on a white horse to greet townspeople in period gowns. Woven thread by thread on a punch-card Jacquard loom—the mechanical ancestor of modern computing—this panoramic textile preserves its original multicolored fringe under glass.'
+        },
+        {
+          id: '02',
+          zone: 'Gallery Wall',
+          title: 'Etched Toledo-Style Sword & World Coin Display',
+          artist: "Spanish Workshop (Toledo Style) & Collector's Curated Mount",
+          year: 'Mid-20th Century',
+          medium: 'Acid-etched steel blade, brass hilt, circulated world coins on red felt',
+          image: 'images/art-02.jpg',
+          rotation: 0,
+          story: 'A decorative Spanish-style broadsword featuring intricate acid-etched floral scrollwork and a central trophy-of-arms cartouche sits framed against crimson felt. Surrounding the blade is a hand-arranged constellation of mid-20th-century international coins—including British, Irish, and Canadian issues—turning a souvenir blade into a personal cabinet of curiosities.'
+        },
+        {
+          id: '03',
+          zone: 'Gallery Wall',
+          title: 'Winter Barn by the Winding Stream',
+          artist: 'Signed "George E. ..." (20th-Century Artist)',
+          year: 'Mid-to-Late 20th Century',
+          medium: 'Original watercolor on paper',
+          image: 'images/art-03.jpg',
+          rotation: 0,
+          story: 'A quiet snow-covered hillside slopes down to a dark, winding creek bordered by wooden fence posts and sparse evergreens. Painted in restrained washes of slate blue, warm umber, and unpainted paper snow, the composition captures the crisp stillness of a rural winter afternoon.'
+        },
+        {
+          id: '04',
+          zone: 'Gallery Wall',
+          title: "Tramonto a S. Pietro (Sunset at St. Peter's)",
+          artist: 'Aldo Riso (Italian, 1928–2008)',
+          year: 'Mid-to-Late 20th Century',
+          medium: 'Original watercolor on paper',
+          image: 'images/art-04.jpg',
+          rotation: 0,
+          story: 'Looking across the arched Ponte Sant\'Angelo over the Tiber River, Michelangelo\'s iconic dome of St. Peter\'s Basilica rises in silhouette against a glowing Roman sunset. Signed in the lower left with Aldo Riso\'s trademark boxed "RI/SO/AL/DO" monogram and titled "Tramonto a S. Pietro," the piece showcases the luminous washes that made Riso one of postwar Italy\'s beloved cityscape watercolorists.'
+        },
+        {
+          id: '05',
+          zone: 'Gallery Wall',
+          title: 'Snow Storm (Artist Proof)',
+          artist: 'Tully Filmus (Russian-American, 1903–1998)',
+          year: '1973',
+          medium: 'Hand-signed Artist Proof lithograph on paper',
+          image: 'images/art-05.jpg',
+          rotation: 0,
+          story: 'A lone driver hunched inside a horse-drawn carriage pushes through a blinding blizzard, rendered in urgent, sweeping strokes of lithographic crayon. Marked "Artist proof" on the left and personally inscribed "To Doris with my best — Tully 1973" on the right, this rare proof reflects Filmus\'s lifelong devotion to expressive, humane realism.'
+        },
+        {
+          id: '06',
+          zone: 'Gallery Wall',
+          title: 'Seated Buddha Decorative Wall Plate',
+          artist: 'Indian Artisan Workshop (Moradabad Style)',
+          year: 'Late 20th Century',
+          medium: 'Hand-engraved brass with matte black enamel',
+          image: 'images/art-06.jpg',
+          rotation: 0,
+          story: 'Framed by a delicate ring of engraved blossoms and lotus stems, the Buddha sits atop a double-tiered lotus pedestal with one hand raised in a gesture of teaching and peace. Crafted in the traditional Moradabad metalwork style of northern India, the bright incised brass lines stand out sharply against the blackened background.'
+        },
+        {
+          id: '07',
+          zone: 'Gallery Wall',
+          title: 'Fox Hunting, 2nd (La Chasse au Renard)',
+          artist: 'After Samuel Howitt; engraved by T. Vivares & H. Merke',
+          year: '1808 (Published Jan. 20, 1808 by Edward Orme, London)',
+          medium: 'Hand-colored aquatint engraving',
+          image: 'images/art-07.jpg',
+          rotation: 0,
+          story: "Riders in scarlet and blue coats clear a fallen tree at full gallop as hounds race across the English countryside in Plate No. 4 of Edward Orme's celebrated bilingual sporting series. Designed by noted wildlife artist Samuel Howitt, the print captures the drama and social pageantry of Regency-era British country life."
+        },
+        {
+          id: '08',
+          zone: 'Gallery Wall',
+          title: '"What Can It Be?"',
+          artist: 'Donaldson Brothers (for Grand Union Tea Co.)',
+          year: '1898',
+          medium: 'Victorian chromolithograph print',
+          image: 'images/art-08.jpg',
+          rotation: 0,
+          story: 'A young girl in a flower-trimmed straw hat and her alert terrier lean over a rustic wooden footbridge, peering down at a mysterious catch dangling from her fishing line. Copyrighted in 1898 by the Grand Union Tea Company and printed by Donaldson Brothers, charming lithographs like this were given away as loyalty premiums to American households.'
+        },
+        {
+          id: '09',
+          zone: 'Gallery Wall',
+          title: 'Nanban Byōbu (Arrival of the Southern Barbarians)',
+          artist: 'After Kano Naizen (Momoyama Period, c. 1600)',
+          year: 'Late 20th-Century Framed Print Reproduction',
+          medium: 'Framed color print after a 6-panel gold-leaf folding screen',
+          image: 'images/art-09.jpg',
+          rotation: 0,
+          story: 'Golden clouds drift over a bustling Japanese harbor town as Portuguese merchants in billowing trousers and Jesuit missionaries disembark in a ceremonial procession. Modeled after the celebrated early-17th-century Nanban folding screens—literally depicting the "Southern Barbarians"—this panoramic scene records Japan\'s dramatic first era of European trade and cultural exchange.'
+        },
+        {
+          id: '10',
+          zone: 'Gallery Wall',
+          title: 'Historic Watermill',
+          artist: 'F. R. Rantz',
+          year: '1970',
+          medium: 'Pen-and-ink stipple drawing with watercolor wash',
+          image: 'images/art-10.jpg',
+          rotation: 0,
+          story: 'A horse-drawn wagon pulls up to a wooden gristmill where a giant waterwheel turns beside a rocky creek shaded by towering trees. Signed "F. R. Rantz \'70," the artist builds remarkable depth through thousands of tiny looping ink lines softened with gentle pastoral washes.'
+        },
+        {
+          id: '11',
+          zone: 'Gallery Wall',
+          title: 'Daybreak',
+          artist: 'Maxfield Parrish (American, 1870–1966)',
+          year: '1922 (c. 1923 House of Art, N.Y. Print)',
+          medium: 'Vintage color lithograph art print',
+          image: 'images/art-11.jpg',
+          rotation: 0,
+          story: 'Framed by classical marble columns and silhouetted foliage, two luminous figures pause beside a tranquil mountain lake glowing with dawn light. Published by The House of Art in New York, "Daybreak" became the best-selling art print of the 1920s, beloved for Parrish\'s unmistakable dreamlike lighting and deep cobalt skies.'
+        },
+        {
+          id: '12',
+          zone: 'Gallery Wall',
+          title: 'Map of Wiltshire (Plate XXXVIII)',
+          artist: 'Cooper (Engraver) / Richard Phillips (Publisher, London)',
+          year: '1808 (Published Jan. 1, 1808)',
+          medium: 'Hand-colored antique copperplate map engraving',
+          image: 'images/art-12.jpg',
+          rotation: 0,
+          story: 'This finely engraved Georgian county map charts the parishes, roads, rivers, and historic "Hundreds" of Wiltshire, England—including Salisbury Plain—complete with period population and acreage statistics. Published in London in 1808, its delicate pastel hand-coloring distinguishes each administrative district.'
+        },
+        {
+          id: '13',
+          zone: 'Gallery Wall',
+          title: '"Joyous Spring" Woven Silk Picture',
+          artist: 'Taylor Silk Manufacturing Co.',
+          year: 'Early 20th Century (c. 1900–1920s)',
+          medium: 'Jacquard-woven monochrome silk picture',
+          image: 'images/art-13.jpg',
+          rotation: 0,
+          story: 'A boy in a sailor suit pulls a cart full of laughing children waving flowering branches while a playful dog bounds alongside them. Woven entirely from fine black and cream silk threads in the tradition of English Stevengraphs, the piece achieves engraving-like shading through pure textile craftsmanship.'
+        },
+        {
+          id: '14',
+          zone: 'Gallery Wall',
+          title: 'Frühling (Printemps / Spring)',
+          artist: 'After Julius Eduard Mařák; engraved by Eduard Willmann',
+          year: 'c. 1871 (Published by P. Kaeser, Munich)',
+          medium: 'Antique steel/copperplate landscape engraving',
+          image: 'images/art-14.jpg',
+          rotation: 0,
+          story: 'A solitary traveler tips his hat along a sunlit forest path winding past a shallow stream and towering deciduous trees. Engraved by Eduard Willmann after Bohemian master Julius Mařák and titled in German, French, and English, it exemplifies the poetic precision of 19th-century Central European Romantic printmaking.'
+        },
+        {
+          id: '15',
+          zone: 'Gallery Wall',
+          title: 'Junger Habicht (Young Goshawk)',
+          artist: 'A. Siegfried',
+          year: '1923',
+          medium: 'Original pencil-signed etching on paper',
+          image: 'images/art-15.jpg',
+          rotation: 0,
+          story: 'Perched alertly on a gnarled branch against bare winter twigs, a young goshawk surveys the hillside below with fierce, watchful intensity. Hand-titled "Jg. Habicht" and signed and dated 1923 in pencil by A. Siegfried, the etching balances bold dark plumage with delicate cross-hatched atmosphere.'
+        },
+        {
+          id: '16',
+          zone: 'Gallery Wall',
+          title: 'Queen Nefertari Led by the Goddess Isis',
+          artist: 'Egyptian Artisan Workshop',
+          year: 'Late 20th Century',
+          medium: 'Hand-painted gouache on pressed papyrus',
+          image: 'images/art-16.jpg',
+          rotation: 0,
+          story: "Wearing her tall plumed crown and pleated linen gown, Queen Nefertari is guided hand-in-hand by the goddess Isis, crowned with the solar disk and horns. Adapted from the celebrated 19th-Dynasty wall paintings of Nefertari's tomb in the Valley of the Queens, the vibrant mineral-style pigments rest on authentic fibrous papyrus."
+        },
+        {
+          id: '17',
+          zone: 'Gallery Wall',
+          title: '"M\'Lady\'s Chateau"',
+          artist: 'Yvette C. Morrissette (after Robert Lebron)',
+          year: '1997',
+          medium: 'Hand-stitched counted cross-stitch needlework',
+          image: 'images/art-17.jpg',
+          rotation: 0,
+          story: 'A horse-drawn carriage rolls along a flower-lined river road as a fairytale French chateau rises across the water under a soft blue sky. Completed in 1997 by Yvette C. Morrissette, this intricate counted cross-stitch translates painterly scenery into thousands of patient, individual cotton stitches.'
+        },
+        {
+          id: '18',
+          zone: 'Gallery Wall',
+          title: 'Nyhavn & The Memorial Anchor (Copenhagen)',
+          artist: 'H. Larsen',
+          year: 'Post-1951 (Mid-to-Late 20th Century)',
+          medium: 'Ink and watercolor on paper',
+          image: 'images/art-18.jpg',
+          rotation: 0,
+          story: "Steep-roofed pastel townhouses line Copenhagen's historic Nyhavn canal behind the monumental Mindeankeret—the Memorial Anchor installed in 1951 to honor Danish sailors lost in World War II. Loose ink lines and breezy watercolor washes capture the maritime character of Denmark's most recognizable waterfront."
+        },
+        {
+          id: '19',
+          zone: 'Gallery Wall',
+          title: 'Nantucket Breeze Harbor (3D Decoupage Plaque)',
+          artist: 'Signed "Walter" (after Charles Wysocki)',
+          year: 'Late 20th Century',
+          medium: 'Hand-cut layered 3D paper decoupage in resin on stained wood',
+          image: 'images/art-19.jpg',
+          rotation: 0,
+          story: 'Horse-drawn delivery wagons roll past bustling clapboard storefronts like "Ships Store" and "Fine Sailmakers" while a tall-masted schooner glides into a busy New England harbor. Built by hand-cutting and stacking multiple print layers under a glossy resin coat, this Americana folk-art plaque brings Charles Wysocki\'s nostalgic harbor scene into vivid three-dimensional relief.'
+        },
+        {
+          id: '20',
+          zone: 'Gallery Wall',
+          title: 'The Meet',
+          artist: 'After William Shayer; engraved by Charles R. Stock',
+          year: '1883 (Published Feb. 2, 1883 by G. P. McQueen, London)',
+          medium: 'Hand-colored antique sporting aquatint engraving',
+          image: 'images/art-20.jpg',
+          rotation: 0,
+          story: 'Top-hatted riders on spirited horses gather beside a rustic wooden windmill as foxhounds sniff the morning grass before the start of the hunt. Engraved by Charles R. Stock after Victorian painter William Shayer, this classic 1883 London print preserves the crisp charm of traditional English sporting art.'
+        },
+        {
+          id: '21',
+          zone: 'Gallery Wall',
+          title: 'Pont Alexandre III & Eiffel Tower, Paris',
+          artist: "Signed (Dated '74)",
+          year: '1974',
+          medium: 'Ink and watercolor wash on paper',
+          image: 'images/art-21.jpg',
+          rotation: 0,
+          story: 'Barges drift along the Seine beneath the ornate gilded columns and lamp posts of Pont Alexandre III, with the Eiffel Tower rising through pastel clouds beyond. Expressive black ink contours paired with glowing washes of peach, gold, and teal capture the romantic energy of 1970s Paris.'
+        },
+        {
+          id: '22',
+          zone: 'Gallery Wall',
+          title: 'Venetian Canal with Gondolas',
+          artist: 'Signed "Marie Charest"',
+          year: 'Mid-to-Late 20th Century',
+          medium: 'Palette-knife impasto oil painting on canvas',
+          image: 'images/art-22.jpg',
+          rotation: 0,
+          story: 'Sun-washed Venetian palazzos in blush pink, terracotta, and cream reflect in shimmering ripples alongside moored wooden gondolas. Applied with bold, sculptural strokes of a palette knife, the thick oil impasto catches ambient room light just like sunlight dancing on canal water.'
+        },
+        {
+          id: '23',
+          zone: 'Gallery Wall',
+          title: 'Moulin Rouge, Paris',
+          artist: 'Signed "Burnett"',
+          year: 'Mid-20th Century',
+          medium: 'Palette-knife impasto oil painting on canvas',
+          image: 'images/art-23.jpg',
+          rotation: 0,
+          story: 'Stylish Parisians stroll past café awnings beneath the iconic red windmill sails of Montmartre\'s Moulin Rouge. Painted with textured palette-knife strokes in soft blues, ochres, and rose, it belongs to the beloved mid-century "Burnett" school of romantic Parisian streetscapes.'
+        },
+        {
+          id: '24',
+          zone: 'Gallery Wall',
+          title: 'Map of Berkshire',
+          artist: 'Thomas Moule (English, 1784–1851)',
+          year: 'c. 1836–1848',
+          medium: 'Hand-colored antique steel-engraved decorative map',
+          image: 'images/art-24.jpg',
+          rotation: 0,
+          story: 'Surrounded by medieval knights, allegorical river figures, and four oval vignettes—including Windsor Castle and Abingdon Town Hall—this ornate Victorian map celebrates the Royal County of Berkshire. Created by Thomas Moule for "The English Counties Delineated," it is prized as one of the most decorative county maps ever engraved.'
+        },
+        {
+          id: '25',
+          zone: 'Gallery Wall',
+          title: "Julianne's Cottage",
+          artist: 'Thomas Kinkade (American, 1958–2012)',
+          year: '1992',
+          medium: 'Framed studio canvas print with brass nameplate',
+          image: 'images/art-25.jpg',
+          rotation: 0,
+          story: 'Warm golden light spills from the windows of a thatched stone cottage nestled inside a lush, blooming garden at dusk. Created by Thomas Kinkade—famously known as the "Painter of Light"—the tranquil scene invites viewers down a glowing garden path toward home.'
+        },
+        {
+          id: '26',
+          zone: 'Gallery Wall',
+          title: 'View of the Croton Dam',
+          artist: 'Drawn by William Wade; engraved by Frank Leslie',
+          year: 'c. 1850s',
+          medium: 'Antique hand-colored wood engraving with original newsprint text',
+          image: 'images/art-26.jpg',
+          rotation: 0,
+          story: "Water cascades over the sweeping masonry wall of New York's original Croton Dam while a horse-drawn carriage crosses the timber bridge below. Framed alongside its original mid-19th-century newspaper column, the print documents the groundbreaking aqueduct system that first brought clean running water to New York City."
+        },
+        {
+          id: '27',
+          zone: 'Gallery Wall',
+          title: 'Torre de Belém, Lisboa — Portugal',
+          artist: 'Portuguese Artisan Ceramic Workshop',
+          year: 'Late 20th Century',
+          medium: 'Hand-painted glazed ceramic azulejo tile in cork frame',
+          image: 'images/art-27.jpg',
+          rotation: 0,
+          story: "Rising from the waters of the Tagus River beside a sailing caravel, Lisbon's 16th-century Belém Tower stands as a monument to Portugal's Age of Discovery. Combining two quintessential Portuguese crafts—hand-painted glazed ceramic tilework and natural cork framing—it serves as a vibrant souvenir of maritime history."
+        },
+        {
+          id: '28',
+          zone: 'Gallery Wall',
+          title: "Italianate Landscape (In the Manner of L'Orizzonte)",
+          artist: 'Signed "S w H" (In the Manner of Jan Frans van Bloemen, 1662–1749)',
+          year: 'Vintage (19th–20th Century)',
+          medium: 'Original oil painting in oval gilt frame',
+          image: 'images/art-28.jpg',
+          rotation: 0,
+          story: 'A solitary figure stands beside a glowing turquoise pool beneath a towering gnarled tree, with ruined classical stone walls rising in the warm distance. Painted in homage to Flemish-Roman master Jan Frans van Bloemen—nicknamed "L\'Orizzonte" for his luminous horizons—this intimate oval oil brings Old Master pastoral romance to a cabinet-sized scale.'
+        }
+      ];
+
+      var exhibits = [];
+      var activeZone = 'All';
+      var pendingDeleteId = null;
+      var toastTimer = null;
+
+      /* ==================== SAFE LOCALSTORAGE ==================== */
+      function loadExhibits() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          // Sandboxed WebView or disabled storage: safely fall back to defaults
+        }
+        return JSON.parse(JSON.stringify(DEFAULT_EXHIBITS));
+      }
+
+      function saveExhibits() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(exhibits));
+        } catch (err) {
+          // Ignore storage quota or sandbox errors gracefully
+        }
+      }
+
+      /* ==================== HTML ESCAPING ==================== */
+      function esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* ==================== TOAST NOTIFICATION ==================== */
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove('show');
+        }, 2600);
+      }
+
+      /* ==================== RENDER GALLERY ==================== */
+      function renderGallery() {
+        var gallery = document.getElementById('gallery');
+        var countEl = document.getElementById('resultCount');
+        var emptyEl = document.getElementById('emptyState');
+        var searchEl = document.getElementById('searchInput');
+        if (!gallery) return;
+
+        var query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+        var filtered = exhibits.filter(function (item) {
+          var matchesZone = (activeZone === 'All' || item.zone === activeZone);
+          if (!matchesZone) return false;
+          if (!query) return true;
+
+          var haystack = [
+            item.id,
+            'exhibit #' + item.id,
+            item.zone,
+            item.title,
+            item.artist,
+            item.year,
+            item.medium,
+            item.story
+          ].join(' ').toLowerCase();
+
+          return haystack.indexOf(query) !== -1;
+        });
+
+        if (countEl) {
+          if (filtered.length === exhibits.length) {
+            countEl.textContent = 'SHOWING ' + exhibits.length + ' EXHIBITS';
+          } else {
+            countEl.textContent = 'SHOWING ' + filtered.length + ' OF ' + exhibits.length + ' EXHIBITS';
+          }
+        }
+
+        if (filtered.length === 0) {
+          gallery.innerHTML = '';
+          if (emptyEl) emptyEl.style.display = 'block';
+          return;
+        }
+
+        if (emptyEl) emptyEl.style.display = 'none';
+
+        gallery.innerHTML = filtered.map(function (item) {
+          var deg = Number(item.rotation) || 0;
+          var rotateClass = deg ? (' class="rot-' + deg + '"') : '';
+          var pathHint = (item.image && item.image.indexOf('data:') !== 0)
+            ? item.image
+            : ('images/art-' + item.id + '.jpg');
+          var isConfirmingDelete = (pendingDeleteId === item.id);
+          var deleteBtnClass = isConfirmingDelete ? 'btn btn-danger-solid btn-sm' : 'btn btn-danger-outline btn-sm';
+          var deleteBtnText = isConfirmingDelete ? 'Confirm Delete?' : 'Delete';
+
+          return (
+            '<article class="exhibit-card" data-id="' + esc(item.id) + '">' +
+              '<div class="card-top-bar">' +
+                '<span class="badge-exhibit">EXHIBIT #' + esc(item.id) + '</span>' +
+                '<span class="badge-zone">' + esc(item.zone) + '</span>' +
+              '</div>' +
+
+              '<div class="card-media">' +
+                '<img src="' + esc(item.image) + '" alt="' + esc(item.title) + '"' + rotateClass + ' onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';" />' +
+                '<div class="museum-fallback" style="display:none;">' +
+                  '<svg class="museum-fallback-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+                    '<rect x="3" y="4" width="18" height="16" rx="2"></rect>' +
+                    '<circle cx="8.5" cy="9.5" r="1.5"></circle>' +
+                    '<path d="M21 16l-5-5L5 20"></path>' +
+                  '</svg>' +
+                  '<div class="museum-fallback-kicker">EXHIBIT #' + esc(item.id) + ' &middot; ' + esc(item.zone) + '</div>' +
+                  '<div class="museum-fallback-title">' + esc(item.title) + '</div>' +
+                  '<div class="museum-fallback-hint">' + esc(pathHint) + '</div>' +
+                  '<div class="museum-fallback-sub">Add photo to folder or attach in Curator Mode</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="card-curator-tools">' +
+                '<label class="file-btn-label">' +
+                  'Attach Photo' +
+                  '<input type="file" accept="image/*" data-attach-id="' + esc(item.id) + '" />' +
+                '</label>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-rotate-id="' + esc(item.id) + '">Rotate 90&deg;</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-edit-id="' + esc(item.id) + '">Edit</button>' +
+                '<button type="button" class="' + deleteBtnClass + '" data-delete-id="' + esc(item.id) + '">' + deleteBtnText + '</button>' +
+              '</div>' +
+
+              '<div class="card-body">' +
+                '<h2 class="exhibit-title">' + esc(item.title) + '</h2>' +
+
+                '<div class="meta-grid">' +
+                  '<div class="meta-full">' +
+                    '<div class="meta-label">Artist</div>' +
+                    '<div class="meta-value">' + esc(item.artist) + '</div>' +
+                  '</div>' +
+                  '<div>' +
+                    '<div class="meta-label">Year</div>' +
+                    '<div class="meta-value">' + esc(item.year) + '</div>' +
+                  '</div>' +
+                  '<div>' +
+                    '<div class="meta-label">Medium</div>' +
+                    '<div class="meta-value">' + esc(item.medium) + '</div>' +
+                  '</div>' +
+                '</div>' +
+
+                '<div class="story-block">' +
+                  '<div class="story-heading">The Story</div>' +
+                  '<p class="story-text">' + esc(item.story) + '</p>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      /* ==================== CURATOR CARD ACTIONS ==================== */
+      function attachPhotoToExhibit(exhibitId, file) {
+        if (!file) return;
+        try {
+          var reader = new FileReader();
+          reader.onload = function (e) {
+            for (var i = 0; i < exhibits.length; i++) {
+              if (exhibits[i].id === exhibitId) {
+                exhibits[i].image = e.target.result;
+                break;
+              }
+            }
+            saveExhibits();
+            renderGallery();
+            showToast('Photo attached to Exhibit #' + exhibitId);
+          };
+          reader.readAsDataURL(file);
+        } catch (err) {
+          showToast('Unable to read selected photo');
+        }
+      }
+
+      function rotateExhibit(exhibitId) {
+        for (var i = 0; i < exhibits.length; i++) {
+          if (exhibits[i].id === exhibitId) {
+            exhibits[i].rotation = ((Number(exhibits[i].rotation) || 0) + 90) % 360;
+            break;
+          }
+        }
+        saveExhibits();
+        renderGallery();
+        showToast('Rotated Exhibit #' + exhibitId);
+      }
+
+      function handleDeleteExhibit(exhibitId) {
+        if (pendingDeleteId !== exhibitId) {
+          pendingDeleteId = exhibitId;
+          renderGallery();
+          showToast('Tap "Confirm Delete?" to remove Exhibit #' + exhibitId);
+          return;
+        }
+        exhibits = exhibits.filter(function (item) {
+          return item.id !== exhibitId;
+        });
+        pendingDeleteId = null;
+        saveExhibits();
+        renderGallery();
+        showToast('Deleted Exhibit #' + exhibitId);
+      }
+
+      /* ==================== ADD / EDIT EXHIBIT MODAL ==================== */
+      function openExhibitModal(editId) {
+        var modal = document.getElementById('exhibitModal');
+        var titleEl = document.getElementById('exhibitModalTitle');
+        var idxEl = document.getElementById('editingIndex');
+        if (!modal) return;
+
+        var foundIdx = -1;
+        if (editId) {
+          for (var i = 0; i < exhibits.length; i++) {
+            if (exhibits[i].id === editId) {
+              foundIdx = i;
+              break;
+            }
+          }
+        }
+
+        if (foundIdx >= 0) {
+          var item = exhibits[foundIdx];
+          titleEl.textContent = 'Edit Exhibit #' + item.id;
+          idxEl.value = String(foundIdx);
+          document.getElementById('formNumber').value = item.id;
+          document.getElementById('formZone').value = item.zone;
+          document.getElementById('formTitle').value = item.title;
+          document.getElementById('formArtist').value = item.artist;
+          document.getElementById('formYear').value = item.year;
+          document.getElementById('formMedium').value = item.medium;
+          document.getElementById('formImagePath').value = item.image || ('images/art-' + item.id + '.jpg');
+          document.getElementById('formStory').value = item.story;
+        } else {
+          var nextNum = String(exhibits.length + 1);
+          if (nextNum.length < 2) nextNum = '0' + nextNum;
+          titleEl.textContent = 'Add New Exhibit';
+          idxEl.value = '-1';
+          document.getElementById('exhibitForm').reset();
+          document.getElementById('formNumber').value = nextNum;
+          document.getElementById('formImagePath').value = 'images/art-' + nextNum + '.jpg';
+        }
+
+        modal.classList.add('open');
+      }
+
+      function closeExhibitModal() {
+        var modal = document.getElementById('exhibitModal');
+        if (modal) modal.classList.remove('open');
+      }
+
+      function handleSaveExhibit(e) {
+        e.preventDefault();
+        var idx = parseInt(document.getElementById('editingIndex').value, 10);
+        var idVal = document.getElementById('formNumber').value.trim();
+        var zoneVal = document.getElementById('formZone').value;
+        var titleVal = document.getElementById('formTitle').value.trim();
+        var artistVal = document.getElementById('formArtist').value.trim();
+        var yearVal = document.getElementById('formYear').value.trim();
+        var mediumVal = document.getElementById('formMedium').value.trim();
+        var imgPathVal = document.getElementById('formImagePath').value.trim() || ('images/art-' + idVal + '.jpg');
+        var storyVal = document.getElementById('formStory').value.trim();
+
+        if (!idVal || !titleVal || !storyVal) return;
+
+        var existingRotation = (idx >= 0 && idx < exhibits.length) ? (Number(exhibits[idx].rotation) || 0) : 0;
+
+        var record = {
+          id: idVal,
+          zone: zoneVal,
+          title: titleVal,
+          artist: artistVal,
+          year: yearVal,
+          medium: mediumVal,
+          image: imgPathVal,
+          rotation: existingRotation,
+          story: storyVal
+        };
+
+        if (idx >= 0 && idx < exhibits.length) {
+          exhibits[idx] = record;
+          showToast('Updated Exhibit #' + idVal);
+        } else {
+          exhibits.push(record);
+          showToast('Added Exhibit #' + idVal);
+        }
+
+        pendingDeleteId = null;
+        saveExhibits();
+        renderGallery();
+        closeExhibitModal();
+      }
+
+      /* ==================== EXPORT & RESET ==================== */
+      function exportCatalogJson() {
+        try {
+          var dataStr = JSON.stringify(exhibits, null, 2);
+          var blob = new Blob([dataStr], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = 'optimistic-collection.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Downloaded optimistic-collection.json');
+        } catch (err) {
+          showToast('Export unavailable in this preview');
+        }
+      }
+
+      function resetDefaults() {
+        exhibits = JSON.parse(JSON.stringify(DEFAULT_EXHIBITS));
+        pendingDeleteId = null;
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          // Ignore sandboxed storage error
+        }
+        activeZone = 'All';
+        var searchEl = document.getElementById('searchInput');
+        if (searchEl) searchEl.value = '';
+        updateZonePillUI();
+        renderGallery();
+        showToast('Reset to default 28 exhibits');
+      }
+
+      function updateZonePillUI() {
+        var pills = document.querySelectorAll('#zonePills .zone-pill');
+        for (var i = 0; i < pills.length; i++) {
+          pills[i].classList.toggle('active', pills[i].getAttribute('data-zone') === activeZone);
+        }
+      }
+
+      /* ==================== 100% OFFLINE PURE-JS QR GENERATOR (ECC L, V1-V6) ==================== */
+      var QR_CAP_L = [0, 17, 32, 53, 78, 106, 134];
+      var QR_DATA_CW = [0, 19, 34, 55, 80, 108, 136];
+      var QR_EC_PER_BLOCK = [0, 7, 10, 15, 20, 26, 18];
+      var QR_BLOCKS = [0, 1, 1, 1, 1, 1, 2];
+      var QR_ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34]];
+
+      var GF_EXP = new Array(512);
+      var GF_LOG = new Array(256);
+      (function initGF() {
+        var x = 1;
+        for (var i = 0; i < 255; i++) {
+          GF_EXP[i] = x;
+          GF_LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (var j = 255; j < 512; j++) {
+          GF_EXP[j] = GF_EXP[j - 255];
+        }
+      })();
+
+      function gfMul(a, b) {
+        return (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+      }
+
+      function rsPoly(deg) {
+        var poly = [1];
+        for (var i = 0; i < deg; i++) {
+          var next = new Array(poly.length + 1);
+          for (var k = 0; k < next.length; k++) next[k] = 0;
+          for (var j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= gfMul(poly[j], GF_EXP[i]);
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecLen) {
+        var gen = rsPoly(ecLen);
+        var res = data.slice();
+        for (var i = 0; i < ecLen; i++) res.push(0);
+        for (var j = 0; j < data.length; j++) {
+          var coef = res[j];
+          if (coef !== 0) {
+            for (var k = 0; k < gen.length; k++) {
+              res[j + k] ^= gfMul(gen[k], coef);
+            }
+          }
+        }
+        return res.slice(data.length);
+      }
+
+      function encodeQrMatrix(text) {
+        var bytes = [];
+        for (var i = 0; i < text.length; i++) {
+          var code = text.charCodeAt(i);
+          if (code < 128) bytes.push(code);
+          else bytes.push(63);
+        }
+
+        var ver = 1;
+        while (ver <= 6 && bytes.length > QR_CAP_L[ver]) ver++;
+        if (ver > 6) {
+          ver = 6;
+          bytes = bytes.slice(0, QR_CAP_L[6]);
+        }
+
+        var size = ver * 4 + 17;
+        var mat = [];
+        var isFunc = [];
+        for (var r = 0; r < size; r++) {
+          mat[r] = new Array(size);
+          isFunc[r] = new Array(size);
+          for (var c = 0; c < size; c++) {
+            mat[r][c] = 0;
+            isFunc[r][c] = false;
+          }
+        }
+
+        function setFunc(row, col, val) {
+          if (row >= 0 && row < size && col >= 0 && col < size) {
+            mat[row][col] = val ? 1 : 0;
+            isFunc[row][col] = true;
+          }
+        }
+
+        function drawFinder(top, left) {
+          for (var dr = -1; dr <= 7; dr++) {
+            for (var dc = -1; dc <= 7; dc++) {
+              var rr = top + dr, cc = left + dc;
+              if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+              var inside = (dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6);
+              var border = (dr === 0 || dr === 6 || dc === 0 || dc === 6);
+              var core = (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+              setFunc(rr, cc, inside && (border || core));
+            }
+          }
+        }
+
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        for (var t = 8; t < size - 8; t++) {
+          setFunc(6, t, t % 2 === 0);
+          setFunc(t, 6, t % 2 === 0);
+        }
+
+        var align = QR_ALIGN[ver];
+        if (align.length === 2) {
+          var ar = align[1], ac = align[1];
+          for (var dr2 = -2; dr2 <= 2; dr2++) {
+            for (var dc2 = -2; dc2 <= 2; dc2++) {
+              var dist = Math.max(Math.abs(dr2), Math.abs(dc2));
+              setFunc(ar + dr2, ac + dc2, dist !== 1);
+            }
+          }
+        }
+
+        for (var f = 0; f < 9; f++) {
+          if (f !== 6) {
+            setFunc(8, f, 0);
+            setFunc(f, 8, 0);
+          }
+        }
+        for (var f2 = 0; f2 < 8; f2++) {
+          setFunc(8, size - 1 - f2, 0);
+          setFunc(size - 1 - f2, 8, 0);
+        }
+        setFunc(size - 8, 8, 1);
+
+        var bits = [];
+        function pushBits(val, len) {
+          for (var b = len - 1; b >= 0; b--) bits.push((val >> b) & 1);
+        }
+        pushBits(4, 4);
+        pushBits(bytes.length, 8);
+        for (var bi = 0; bi < bytes.length; bi++) pushBits(bytes[bi], 8);
+
+        var maxDataBits = QR_DATA_CW[ver] * 8;
+        var term = Math.min(4, maxDataBits - bits.length);
+        pushBits(0, term);
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        var padBytes = [0xec, 0x11];
+        var padIdx = 0;
+        while (bits.length < maxDataBits) {
+          pushBits(padBytes[padIdx % 2], 8);
+          padIdx++;
+        }
+
+        var dataCw = [];
+        for (var d = 0; d < bits.length; d += 8) {
+          var byteVal = 0;
+          for (var b2 = 0; b2 < 8; b2++) byteVal = (byteVal << 1) | bits[d + b2];
+          dataCw.push(byteVal);
+        }
+
+        var numBlocks = QR_BLOCKS[ver];
+        var ecPerBlock = QR_EC_PER_BLOCK[ver];
+        var blockDataLen = Math.floor(dataCw.length / numBlocks);
+        var dataBlocks = [];
+        var ecBlocks = [];
+        for (var bl = 0; bl < numBlocks; bl++) {
+          var slice = dataCw.slice(bl * blockDataLen, (bl + 1) * blockDataLen);
+          dataBlocks.push(slice);
+          ecBlocks.push(rsEncode(slice, ecPerBlock));
+        }
+
+        var finalCw = [];
+        for (var di = 0; di < blockDataLen; di++) {
+          for (var bl2 = 0; bl2 < numBlocks; bl2++) finalCw.push(dataBlocks[bl2][di]);
+        }
+        for (var ei = 0; ei < ecPerBlock; ei++) {
+          for (var bl3 = 0; bl3 < numBlocks; bl3++) finalCw.push(ecBlocks[bl3][ei]);
+        }
+
+        var finalBits = [];
+        for (var ci = 0; ci < finalCw.length; ci++) {
+          for (var b3 = 7; b3 >= 0; b3--) finalBits.push((finalCw[ci] >> b3) & 1);
+        }
+
+        var bitPtr = 0;
+        var upward = true;
+        for (var col = size - 1; col >= 1; col -= 2) {
+          if (col === 6) col--;
+          for (var step = 0; step < size; step++) {
+            var row = upward ? (size - 1 - step) : step;
+            for (var dx = 0; dx < 2; dx++) {
+              var cc2 = col - dx;
+              if (!isFunc[row][cc2]) {
+                var bit = bitPtr < finalBits.length ? finalBits[bitPtr++] : 0;
+                if ((row + cc2) % 2 === 0) bit ^= 1;
+                mat[row][cc2] = bit;
+              }
+            }
+          }
+          upward = !upward;
+        }
+
+        var fmt = 0x77c4;
+        for (var fi = 0; fi < 15; fi++) {
+          var fbit = (fmt >> fi) & 1;
+          if (fi < 6) mat[fi][8] = fbit;
+          else if (fi < 8) mat[fi + 1][8] = fbit;
+          else mat[size - 15 + fi][8] = fbit;
+
+          if (fi < 8) mat[8][size - 1 - fi] = fbit;
+          else if (fi < 9) mat[8][15 - fi] = fbit;
+          else mat[8][14 - fi] = fbit;
+        }
+
+        return mat;
+      }
+
+      function renderQrCanvas(urlText) {
+        var canvas = document.getElementById('qrCanvas');
+        var caption = document.getElementById('qrUrlCaption');
+        if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+        var safeUrl = (urlText || '').trim() || 'https://yourusername.github.io/optimistic-collection';
+        if (caption) caption.textContent = safeUrl;
+
+        try {
+          var matrix = encodeQrMatrix(safeUrl);
+          var count = matrix.length;
+          var quiet = 4;
+          var totalModules = count + quiet * 2;
+          var pxSize = 180;
+          canvas.width = pxSize;
+          canvas.height = pxSize;
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, pxSize, pxSize);
+
+          var cell = pxSize / totalModules;
+          ctx.fillStyle = '#1E1C1A';
+          for (var r = 0; r < count; r++) {
+            for (var c = 0; c < count; c++) {
+              if (matrix[r][c]) {
+                ctx.fillRect(
+                  Math.floor((c + quiet) * cell),
+                  Math.floor((r + quiet) * cell),
+                  Math.ceil(cell),
+                  Math.ceil(cell)
+                );
+              }
+            }
+          }
+        } catch (err) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#8C7A5B';
+          ctx.font = '12px sans-serif';
+          ctx.fillText('QR Ready', 60, 95);
+        }
+      }
+
+      /* ==================== INITIALIZE APP ==================== */
+      document.addEventListener('DOMContentLoaded', function () {
+        exhibits = loadExhibits();
+        renderGallery();
+
+        var curatorBtn = document.getElementById('curatorToggleBtn');
+        if (curatorBtn) {
+          curatorBtn.addEventListener('click', function () {
+            var isActive = document.body.classList.toggle('curator-active');
+            curatorBtn.classList.toggle('active', isActive);
+            curatorBtn.textContent = isActive ? 'Done Editing' : 'Curator Mode';
+            if (!isActive && pendingDeleteId) {
+              pendingDeleteId = null;
+              renderGallery();
+            }
+          });
+        }
+
+        var searchInput = document.getElementById('searchInput');
+        if (searchInput) {
+          searchInput.addEventListener('input', renderGallery);
+        }
+
+        var zonePills = document.getElementById('zonePills');
+        if (zonePills) {
+          zonePills.addEventListener('click', function (e) {
+            if (e.target && e.target.matches('.zone-pill')) {
+              activeZone = e.target.getAttribute('data-zone') || 'All';
+              updateZonePillUI();
+              renderGallery();
+            }
+          });
+        }
+
+        var clearFiltersBtn = document.getElementById('clearFiltersBtn');
+        if (clearFiltersBtn) {
+          clearFiltersBtn.addEventListener('click', function () {
+            activeZone = 'All';
+            if (searchInput) searchInput.value = '';
+            updateZonePillUI();
+            renderGallery();
+          });
+        }
+
+        var gallery = document.getElementById('gallery');
+        if (gallery) {
+          gallery.addEventListener('click', function (e) {
+            if (e.target && e.target.matches('button[data-edit-id]')) {
+              openExhibitModal(e.target.getAttribute('data-edit-id'));
+            } else if (e.target && e.target.matches('button[data-rotate-id]')) {
+              rotateExhibit(e.target.getAttribute('data-rotate-id'));
+            } else if (e.target && e.target.matches('button[data-delete-id]')) {
+              handleDeleteExhibit(e.target.getAttribute('data-delete-id'));
+            }
+          });
+
+          gallery.addEventListener('change', function (e) {
+            if (e.target && e.target.matches('input[data-attach-id]')) {
+              var id = e.target.getAttribute('data-attach-id');
+              if (e.target.files && e.target.files[0]) {
+                attachPhotoToExhibit(id, e.target.files[0]);
+              }
+            }
+          });
+        }
+
+        var openAddModalBtn = document.getElementById('openAddModalBtn');
+        if (openAddModalBtn) {
+          openAddModalBtn.addEventListener('click', function () {
+            openExhibitModal(null);
+          });
+        }
+
+        var exportJsonBtn = document.getElementById('exportJsonBtn');
+        if (exportJsonBtn) {
+          exportJsonBtn.addEventListener('click', exportCatalogJson);
+        }
+
+        var resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+        if (resetDefaultsBtn) {
+          resetDefaultsBtn.addEventListener('click', resetDefaults);
+        }
+
+        var exhibitForm = document.getElementById('exhibitForm');
+        if (exhibitForm) {
+          exhibitForm.addEventListener('submit', handleSaveExhibit);
+        }
+
+        var closeExhibitModalBtn = document.getElementById('closeExhibitModalBtn');
+        var cancelExhibitBtn = document.getElementById('cancelExhibitBtn');
+        var exhibitModal = document.getElementById('exhibitModal');
+        if (closeExhibitModalBtn) closeExhibitModalBtn.addEventListener('click', closeExhibitModal);
+        if (cancelExhibitBtn) cancelExhibitBtn.addEventListener('click', closeExhibitModal);
+        if (exhibitModal) {
+          exhibitModal.addEventListener('click', function (e) {
+            if (e.target === exhibitModal) closeExhibitModal();
+          });
+        }
+
+        var qrModal = document.getElementById('qrModal');
+        var openQrModalBtn = document.getElementById('openQrModalBtn');
+        var closeQrModalBtn = document.getElementById('closeQrModalBtn');
+        var qrUrlInput = document.getElementById('qrUrlInput');
+        var printQrBtn = document.getElementById('printQrBtn');
+
+        if (openQrModalBtn && qrModal) {
+          openQrModalBtn.addEventListener('click', function () {
+            renderQrCanvas(qrUrlInput ? qrUrlInput.value : '');
+            qrModal.classList.add('open');
+          });
+        }
+
+        if (closeQrModalBtn && qrModal) {
+          closeQrModalBtn.addEventListener('click', function () {
+            qrModal.classList.remove('open');
+          });
+        }
+
+        if (qrModal) {
+          qrModal.addEventListener('click', function (e) {
+            if (e.target === qrModal) qrModal.classList.remove('open');
+          });
+        }
+
+        if (qrUrlInput) {
+          qrUrlInput.addEventListener('input', function () {
+            renderQrCanvas(qrUrlInput.value);
+          });
+        }
+
+        if (printQrBtn) {
+          printQrBtn.addEventListener('click', function () {
+            window.print();
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
